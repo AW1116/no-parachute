@@ -313,10 +313,11 @@
     .beacon-line .dot { background: var(--distress); }
     .logo {
       margin: 0;
-      font-size: clamp(46px, 13.4vw, 118px);
+      /* Width-safe with both the condensed display font and wide system fallbacks. */
+      font-size: clamp(32px, 10.6vw, 118px);
       font-weight: 900;
-      letter-spacing: 0.03em;
-      line-height: 0.9;
+      letter-spacing: 0.025em;
+      line-height: 0.95;
       color: var(--amber);
       text-transform: uppercase;
       white-space: nowrap;
