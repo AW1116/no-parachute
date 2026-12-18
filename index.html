@@ -988,8 +988,8 @@
     autoScale: 1,
     autoTier: 0,
     canvasDpr: 1,
-    clouds: [30, 16, 9],
-    streaks: 46,
+    clouds: [18, 12, 7],
+    streaks: 40,
     terrainDetail: 2,
     debrisShadow: true,
     perfAcc: 0,
@@ -1020,8 +1020,8 @@
     gfx.mode = settings.gfx;
     if (gfx.mode === 'smooth') {
       gfx.pixelBudget = 750000;
-      gfx.clouds = [12, 8, 4];
-      gfx.streaks = 18;
+      gfx.clouds = [7, 5, 3];
+      gfx.streaks = 14;
       gfx.terrainDetail = 1;
       gfx.debrisShadow = false;
     } else if (gfx.mode === 'crisp') {
@@ -1037,18 +1037,18 @@
       }
       gfx.pixelBudget = 1800000;
       if (gfx.autoTier >= 2) {
-        gfx.clouds = [12, 8, 4];
-        gfx.streaks = 18;
+        gfx.clouds = [7, 5, 3];
+        gfx.streaks = 14;
         gfx.terrainDetail = 1;
         gfx.debrisShadow = false;
       } else if (gfx.autoTier === 1) {
-        gfx.clouds = [22, 12, 7];
-        gfx.streaks = 32;
+        gfx.clouds = [12, 8, 4];
+        gfx.streaks = 26;
         gfx.terrainDetail = 2;
         gfx.debrisShadow = true;
       } else {
-        gfx.clouds = [30, 16, 9];
-        gfx.streaks = 46;
+        gfx.clouds = [18, 12, 7];
+        gfx.streaks = 40;
         gfx.terrainDetail = 2;
         gfx.debrisShadow = true;
       }
@@ -2732,15 +2732,13 @@
   // ============================================================
   // Rendering: Terrain, Haze, Clouds, Wind
   // ============================================================
-  var hazeGrad = null;
-  var hazeGradW = 0;
-  var hazeGradH = 0;
+  var hazeSprite = null;
   var cloudSpriteSet = null;
+  var streakBuckets = [];
+  for (var sb = 0; sb < 14; sb++) streakBuckets.push([]);
 
   function invalidateRenderCaches() {
-    hazeGrad = null;
-    hazeGradW = 0;
-    hazeGradH = 0;
+    hazeSprite = null;
   }
 
   function drawSmoothPath(pts) {
@@ -3095,36 +3093,37 @@
   }
 
   // Fog is tied to absolute altitude: heavy above 20,000 ft, gone by ~10,500 ft.
+  // The vignette is pre-rendered once per viewport and stretched over the
+  // screen, which is far cheaper than evaluating a full-screen gradient shader.
   function drawHaze(altitude, phase) {
     const atmo = clamp((altitude - 10500) / (22000 - 10500), 0, 1);
     const haze = clamp(Math.pow(atmo, 1.1) * 0.94, 0, 0.95);
-    if (haze > 0.015) {
-      const cx = width * 0.5;
-      const cy = height * 0.5;
-      const inner = Math.min(width, height) * 0.10;
-      const outer = Math.max(width, height) * 0.80;
-      if (!hazeGrad || hazeGradW !== width || hazeGradH !== height) {
-        const g = ctx.createRadialGradient(cx, cy, inner, cx, cy, outer);
-        g.addColorStop(0, 'rgba(12, 18, 24, 0.62)');
-        g.addColorStop(0.62, 'rgba(12, 18, 24, 0.88)');
-        g.addColorStop(1, 'rgba(12, 18, 24, 1)');
-        hazeGrad = g;
-        hazeGradW = width;
-        hazeGradH = height;
-      }
-      ctx.save();
-      ctx.globalAlpha = haze;
-      ctx.fillStyle = hazeGrad;
-      ctx.fillRect(0, 0, width, height);
-      ctx.restore();
+    const veil = phase === 'HIGH' ? 0.16 * clamp((altitude - 20000) / 10000, 0, 1) : 0;
+    const total = 1 - (1 - haze) * (1 - veil);
+    if (total <= 0.015) return;
+    if (!hazeSprite) {
+      const sw = 256;
+      const sh = Math.max(64, Math.min(512, Math.round(sw * height / width)));
+      const c = document.createElement('canvas');
+      c.width = sw;
+      c.height = sh;
+      const g = c.getContext('2d');
+      const cx = sw * 0.5;
+      const cy = sh * 0.5;
+      const inner = Math.min(sw, sh) * 0.10;
+      const outer = Math.max(sw, sh) * 0.80;
+      const grad = g.createRadialGradient(cx, cy, inner, cx, cy, outer);
+      grad.addColorStop(0, 'rgba(12, 18, 24, 0.62)');
+      grad.addColorStop(0.62, 'rgba(12, 18, 24, 0.88)');
+      grad.addColorStop(1, 'rgba(12, 18, 24, 1)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, sw, sh);
+      hazeSprite = c;
     }
-    if (phase === 'HIGH') {
-      const veil = 0.16 * clamp((altitude - 20000) / 10000, 0, 1);
-      if (veil > 0.01) {
-        ctx.fillStyle = 'rgba(12, 18, 24, ' + veil.toFixed(3) + ')';
-        ctx.fillRect(0, 0, width, height);
-      }
-    }
+    ctx.save();
+    ctx.globalAlpha = total;
+    ctx.drawImage(hazeSprite, 0, 0, width, height);
+    ctx.restore();
   }
 
   function ensureCloudSprites() {
@@ -3173,8 +3172,6 @@
     const tuckBoost = tuck ? 1.75 : 1;
     const boostAmt = 1 + game.tuckBlend * 0.8;
     const count = Math.min(gfx.streaks, game.windStreaks.length);
-    ctx.lineCap = 'round';
-    let strokeColor = '';
     for (let i = 0; i < count; i++) {
       const w = game.windStreaks[i];
       const p1 = 0.25 + w.z * 1.25;
@@ -3182,18 +3179,31 @@
       const alpha = Math.min(0.5, w.z * 0.36) * boostAmt * (tuck ? 1.25 : 0.85);
       const amber = tuck && w.z > 0.6;
       const a = amber ? Math.min(0.7, alpha * 0.8) : Math.min(0.6, alpha);
-      if (a <= 0.004) continue;
-      const color = amber ? PALETTE.amber : PALETTE.fog;
-      if (color !== strokeColor) {
-        ctx.strokeStyle = color;
-        strokeColor = color;
-      }
-      ctx.globalAlpha = a;
-      ctx.lineWidth = tuck ? 2.0 : 1.1;
+      if (a <= 0.03) continue;
+      let lvl = Math.round(a * 10);
+      if (lvl < 1) lvl = 1;
+      if (lvl > (amber ? 7 : 6)) lvl = amber ? 7 : 6;
+      const bucket = streakBuckets[(amber ? 7 : 0) + lvl - 1];
+      bucket.push(
+        cx + w.x * (width * 0.5) * p1, cy + w.y * (height * 0.5) * p1,
+        cx + w.x * (width * 0.5) * p2, cy + w.y * (height * 0.5) * p2
+      );
+    }
+    ctx.lineCap = 'round';
+    ctx.lineWidth = tuck ? 2.0 : 1.1;
+    for (let b = 0; b < 14; b++) {
+      const bucket = streakBuckets[b];
+      if (!bucket.length) continue;
+      const amber = b >= 7;
+      ctx.strokeStyle = amber ? PALETTE.amber : PALETTE.fog;
+      ctx.globalAlpha = ((b % 7) + 1) * 0.1;
       ctx.beginPath();
-      ctx.moveTo(cx + w.x * (width * 0.5) * p1, cy + w.y * (height * 0.5) * p1);
-      ctx.lineTo(cx + w.x * (width * 0.5) * p2, cy + w.y * (height * 0.5) * p2);
+      for (let j = 0; j < bucket.length; j += 4) {
+        ctx.moveTo(bucket[j], bucket[j + 1]);
+        ctx.lineTo(bucket[j + 2], bucket[j + 3]);
+      }
       ctx.stroke();
+      bucket.length = 0;
     }
     ctx.globalAlpha = 1;
   }
