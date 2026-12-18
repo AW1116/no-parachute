@@ -21,7 +21,8 @@ Pick **Standard** or **Cadet** (Cadet softens crash damage to help new players l
 | TUCK (dive, smaller hitbox) | Z / Ctrl / E | Hold TUCK |
 | Re-center tilt | — | RE-CENTER |
 | Pause / resume | P or Esc | Pause button (auto-pauses when the tab is hidden) |
-| Restart | R / Enter on end screen | JUMP AGAIN |
+| Graphics quality | G or the GFX pill | GFX pill (Auto → Smooth → Crisp) |
+| Restart | Space / Enter on end screen | JUMP AGAIN |
 
 **SPREAD** slows your fall and gives the sharpest steering, but it widens your hitbox and holding it too long builds up buffeting. **TUCK** dives fast and shrinks your hitbox, but steering gets heavy and the camera zooms in. Neutral is the baseline.
 
@@ -57,6 +58,7 @@ The end screen has **COPY SCORE** with a ready-to-paste result line including yo
 
 - One self-contained `index.html` with inline CSS and JS, zero runtime dependencies.
 - Canvas 2D rendering, procedural terrain, procedural Web Audio wind and impact effects with an SFX toggle in the top bar.
+- **GFX Auto** caps internal canvas resolution on large or high-DPI screens and lowers resolution plus cosmetic effects automatically when frames run long. Pick **Smooth** to lock the lighter settings or **Crisp** for maximum detail; the choice is saved on the device.
 - Google Fonts (Barlow Condensed + JetBrains Mono) load non-blocking with system fallbacks, so the game still looks and plays right offline.
 - Works on modern desktop and mobile browsers in portrait or landscape. `localStorage` keys are namespaced under `noParachute.*.v2`.
 
